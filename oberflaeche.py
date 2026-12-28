@@ -5,6 +5,8 @@ Reiter Durchgang (F1), Modelle (F2) und Verlauf (F3). Die Arbeit macht kern.py.
 
 import json
 from dataclasses import dataclass
+import shutil
+import subprocess
 import tempfile
 import threading
 from pathlib import Path
@@ -416,6 +418,86 @@ class Bestaetigung(ModalScreen[bool]):
         self.dismiss(event.button.id == "ja")
 
 
+def zwischenablage():
+    """Text der System-Zwischenablage (Wayland oder X11), None, wenn kein Werkzeug da ist."""
+    for befehl in (["wl-paste", "--no-newline"], ["xsel", "--clipboard", "--output"],
+                   ["xclip", "-selection", "clipboard", "-o"]):
+        if shutil.which(befehl[0]):
+            try:
+                lauf = subprocess.run(befehl, capture_output=True, text=True, timeout=2)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if lauf.returncode == 0:
+                return lauf.stdout
+    return None
+
+
+class SchluesselFeld(Input):
+    """Eingabefeld für den Schlüssel. Strg+V und Rechtsklick holen die System-Zwischenablage, Strg+Umschalt+V
+    (Einfügen des Terminals) klappt ohnehin."""
+
+    def action_paste(self) -> None:
+        text = zwischenablage()
+        if text is None:
+            super().action_paste()  # nur die Zwischenablage von textual
+            return
+        start, end = self.selection
+        self.replace(text.strip(), start, end)
+
+    def on_mouse_down(self, event: events.MouseDown) -> None:
+        if event.button == 3:
+            event.stop()
+            self.action_paste()
+
+
+class SchluesselDialog(ModalScreen[bool]):
+    """Fragt nach dem Schlüssel und schreibt ihn nach schluessel.txt. True, wenn gespeichert."""
+    DEFAULT_CSS = """
+    SchluesselDialog { align: center middle; }
+    #s_rahmen { width: 72; height: auto; border: thick $primary; background: $surface; padding: 1 2; }
+    #s_titel { text-style: bold; margin-bottom: 1; }
+    #s_fehler { color: $error; height: auto; }
+    #s_knoepfe { height: auto; margin-top: 1; }
+    #s_knoepfe Button { margin-right: 2; }
+    """
+    BINDINGS = [Binding("escape", "spaeter", "Später")]
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="s_rahmen"):
+            yield Static("Schlüssel für Eden AI", id="s_titel")
+            yield Static("Den API-Schlüssel gibt es in deinem Konto bei Eden AI unter „API Keys“. Einfügen mit Strg+V, "
+                         "Rechtsklick oder Strg+Umschalt+V, dann Enter. Gespeichert wird er in "
+                         f"{kern.SCHLUESSELDATEI.name} neben dem Programm, nur für dich lesbar. Angezeigt wird er nie.")
+            yield SchluesselFeld(password=True, placeholder="Schlüssel einfügen", id="s_feld")
+            yield Static("", id="s_fehler")
+            with Horizontal(id="s_knoepfe"):
+                yield Button("Speichern", id="s_speichern", variant="primary")
+                yield Button("Später", id="s_spaeter")
+
+    @on(Input.Submitted, "#s_feld")
+    @on(Button.Pressed, "#s_speichern")
+    def speichern(self):
+        schluessel = self.query_one("#s_feld", Input).value.strip()
+        if len(schluessel) < 20 or any(z.isspace() for z in schluessel):
+            self.query_one("#s_fehler", Static).update(
+                "Das sieht nicht nach einem Schlüssel aus (zu kurz oder mit Leerzeichen).")
+            return
+        try:
+            kern.schluessel_speichern(schluessel)
+        except OSError as fehler:
+            self.query_one("#s_fehler", Static).update(f"Konnte {kern.SCHLUESSELDATEI} nicht schreiben: {fehler}")
+            return
+        self.dismiss(True)
+
+    @on(Input.Changed, "#s_feld")
+    def geaendert(self):
+        self.query_one("#s_fehler", Static).update("")
+
+    @on(Button.Pressed, "#s_spaeter")
+    def action_spaeter(self):
+        self.dismiss(False)
+
+
 class SprachtestApp(App):
     TITLE = "Sprachtest"
     CSS = """
@@ -483,6 +565,7 @@ class SprachtestApp(App):
         Binding("f6", "aufnahme_hoeren", "Aufnahme anhören", priority=True),
         Binding("escape", "stopp", "Stopp"),
         Binding("ctrl+r", "neu_laden", "Listen neu laden", priority=True),
+        Binding("ctrl+k", "schluessel", "Schlüssel", priority=True),
         Binding("ctrl+q", "quit", "Beenden", priority=True),
     ]
 
@@ -619,6 +702,20 @@ class SprachtestApp(App):
             (juengster["frage"] or juengster["antwort"]) if juengster else STANDARDTEXT)
         self.status_zeigen("Lade Modelllisten …")
         self.listen_laden(False)
+        if not kern.schluessel_laden():
+            self.action_schluessel()
+
+    def action_schluessel(self, danach: Callable[[], None] | None = None):
+        """Dialog für den Schlüssel. danach läuft, wenn er gespeichert wurde (z. B. der Start eines Durchgangs)."""
+        if isinstance(self.screen, SchluesselDialog):
+            return
+
+        def fertig(gespeichert: bool | None):
+            self.status_zeigen()
+            if gespeichert and danach is not None:
+                danach()
+
+        self.push_screen(SchluesselDialog(), fertig)
 
     # ------------------------------------------------------------ Auswahl speichern
 
@@ -647,7 +744,7 @@ class SprachtestApp(App):
     # ------------------------------------------------------------ Modelllisten
 
     def status_zeigen(self, text=""):
-        schluessel = "vorhanden" if kern.schluessel_laden() else "fehlt (testkey.txt)"
+        schluessel = "vorhanden" if kern.schluessel_laden() else "fehlt (Strg+K)"
         teile = [f"Schlüssel: {schluessel}"]
         if text or self.listen_hinweis:
             teile.append(text or self.listen_hinweis)
@@ -1015,7 +1112,7 @@ class SprachtestApp(App):
             self.notify(fehlt + (" (Reiter F2)" if "angekreuzt" in fehlt else ""), severity="warning")
             return
         if not kern.schluessel_laden():
-            self.notify(f"Kein Schlüssel in {kern.SCHLUESSELDATEI}.", severity="error")
+            self.action_schluessel(lambda: self.starten(auftrag))
             return
         n = auftrag.anzahl_zeilen()
         if n >= BESTAETIGEN_AB:

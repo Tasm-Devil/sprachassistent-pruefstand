@@ -41,10 +41,22 @@ Drei Reiter, umschaltbar mit der Maus oder mit F1 bis F3. Oben steht immer eine 
  Sprachtest · Eden AI (EU) · Sprache: [Deutsch ▾] · Schlüssel: vorhanden
  ─ F1 Durchgang ─┬─ F2 Modelle ─┬─ F3 Verlauf ─────────────────────────────────
  …
- Strg+Q Beenden  F1 Durchgang  F2 Modelle  F3 Verlauf  F5 Aufnahme  Esc Stopp  Strg+R Listen neu laden
+ Strg+Q Beenden  F1 Durchgang  F2 Modelle  F3 Verlauf  F5 Start  F6 Aufnahme anhören  Esc Stopp  Strg+R Listen neu laden
 ```
 
-Die Kopfzeile zeigt, ob testkey.txt einen Schlüssel enthält. Den Schlüssel selbst zeigt sie nie.
+Die Kopfzeile zeigt, ob `schluessel.txt` einen Schlüssel enthält („Schlüssel: vorhanden“ bzw. „fehlt (Strg+K)“).
+Den Schlüssel selbst zeigt sie nie.
+
+**Schlüssel eingeben:** Fehlt die Datei oder ist sie leer, öffnet sich beim Start ein Dialog, ebenso beim Start eines
+Durchgangs ohne Schlüssel (nach dem Speichern läuft der Durchgang dann los) und jederzeit mit Strg+K.
+
+- Das Feld zeigt nur Punkte. Strg+V und Rechtsklick holen die System-Zwischenablage (`wl-paste`, sonst `xsel` oder
+  `xclip`), Strg+Umschalt+V (Einfügen des Terminals) geht auch. Leerzeichen und Zeilenumbrüche am Rand fallen weg.
+- Enter oder „Speichern“ schreibt den Schlüssel nach `schluessel.txt` neben dem Programm, mit den Rechten 600 (nur der
+  eigene Benutzer darf lesen). Kürzer als 20 Zeichen oder mit Leerzeichen darin lehnt der Dialog ab.
+- Esc oder „Später“ schließt ohne Änderung. Die Modelllisten laden auch ohne Schlüssel.
+- Ohne Oberfläche legt man die Datei selbst an, z. B. ohne Spur in der Shell-History:
+  `read -rs k && printf '%s\n' "$k" > schluessel.txt && chmod 600 schluessel.txt && unset k`
 
 ### Reiter „Modelle“ (F2)
 
@@ -320,6 +332,8 @@ Kopfzeile neu und ergänzt die alten Zeilen um leere Felder.
 
 Das README ist bewusst kurz und allgemein gehalten: was das Programm macht, Installation, Schlüssel, Start, die drei
 Reiter in je einem Satz, Datenschutz und Lizenz. Alle Einzelheiten (Modelle, Stimmen, Regeln) stehen hier.
+Das Bild `Grafiken/oberflaeche.png` zeigt den Reiter „Modelle“. `python3 Grafiken/bildschirmfoto.py` erzeugt es neu,
+mit echten Modelllisten, aber ohne Schlüssel und ohne eigene Auswahl oder Verlauf.
 
 ## Anhang: Stimmen
 

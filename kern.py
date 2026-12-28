@@ -6,6 +6,7 @@ bauen darauf auf.
 
 import itertools
 import json
+import os
 import re
 import shutil
 import signal
@@ -25,7 +26,7 @@ import requests
 
 ORDNER = Path(__file__).parent
 BASIS = "https://api.eu.edenai.run/v3"
-SCHLUESSELDATEI = ORDNER / "testkey.txt"
+SCHLUESSELDATEI = ORDNER / "schluessel.txt"
 ABLAGE = ORDNER / "ausgabe"
 VERLAUF_NAME = "verlauf.txt"
 CACHE = ORDNER / "modelle_cache.json"
@@ -88,11 +89,22 @@ def _geld(wert):
 # ---------------------------------------------------------------- Eden AI
 
 def schluessel_laden():
-    """Liest den Schlüssel aus testkey.txt, None, wenn die Datei fehlt oder leer ist."""
+    """Liest den Schlüssel aus schluessel.txt, None, wenn die Datei fehlt oder leer ist."""
     try:
         return SCHLUESSELDATEI.read_text(encoding="utf-8").strip() or None
     except FileNotFoundError:
         return None
+
+
+def schluessel_speichern(schluessel):
+    """Schreibt den Schlüssel nach schluessel.txt, nur für den eigenen Benutzer lesbar (600)."""
+    schluessel = schluessel.strip()
+    if not schluessel:
+        raise ValueError("leerer Schlüssel")
+    datei = os.open(SCHLUESSELDATEI, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(datei, "w", encoding="utf-8") as f:
+        f.write(schluessel + "\n")
+    SCHLUESSELDATEI.chmod(0o600)  # falls die Datei schon mit anderen Rechten bestand
 
 
 def _bedient(ergebnis):

@@ -9,6 +9,8 @@ Ein Werkzeug fürs Terminal, um Sprachassistenten auszuprobieren und zu vergleic
 - sehen, welche Anbieter nichts speichern (Zero Data Retention)
 - alle Ergebnisse später nachhören
 
+![Die Modellauswahl: Spracherkennung, Sprachmodelle nach Intelligence Index sortiert, Sprachausgabe und Stimmen](Grafiken/oberflaeche.png)
+
 ## Voraussetzungen
 
 - Linux mit `arecord` und `aplay` (Paket `alsa-utils`) und `ffmpeg`
@@ -25,11 +27,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Den Schlüssel legt man in die Datei `testkey.txt` im Programmordner. Ohne dass er in der Shell-History landet, geht das so:
-
-```
-read -rs k && printf '%s\n' "$k" > testkey.txt && chmod 600 testkey.txt && unset k
-```
+Beim ersten Start fragt die Oberfläche nach dem Schlüssel. Einfügen geht mit Strg+V oder Rechtsklick, das Programm
+speichert ihn in `schluessel.txt` (nur für dich lesbar). Später ändern lässt er sich mit Strg+K.
 
 ## Benutzen
 
@@ -46,7 +45,7 @@ Die Oberfläche hat drei Reiter:
 - **F2 Modelle:** Modelle und Stimmen auswählen. Klick markiert, die Leertaste kreuzt an.
 - **F3 Verlauf:** frühere Durchgänge suchen und nachhören.
 
-Esc stoppt, Strg+Q beendet.
+Esc stoppt, Strg+K ändert den Schlüssel, Strg+Q beendet.
 
 ## Daten und Datenschutz
 

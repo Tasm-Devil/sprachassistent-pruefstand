@@ -2,7 +2,7 @@
 """Sprachassistent am Laptop: Mikrofon -> Text -> Antwort -> Sprache, alles über Eden AI (EU).
 
 Zeigt für jeden Schritt Dauer und Kosten, damit man Modelle vergleichen kann,
-bevor das Ganze auf den ESP32-S3 kommt. Der Schlüssel steht in testkey.txt neben dem Skript.
+bevor das Ganze auf den ESP32-S3 kommt. Der Schlüssel steht in schluessel.txt neben dem Skript.
 
 Ohne Optionen startet die Vollbild-Oberfläche (oberflaeche.py, braucht textual). Mit Optionen läuft
 ein einzelner Durchgang ohne Oberfläche. Alles landet in ausgabe/ und in ausgabe/verlauf.txt.
