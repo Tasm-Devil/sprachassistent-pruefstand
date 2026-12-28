@@ -170,14 +170,14 @@ class Auswahlliste(SelectionList[str]):
                 breiten[i] = max(breiten[i], cell_len(wert))
         return breiten
 
-    def _breiten(self):
-        return [max(len(n) + 1, w) for n, w in zip(self.spalten, self._wertbreiten())]  # +1 für ▲ oder ▼
+    def _breiten(self, werte=None):
+        werte = self._wertbreiten() if werte is None else werte
+        return [max(len(n) + 1, w) for n, w in zip(self.spalten, werte)]  # +1 für ▲ oder ▼
 
     def _links(self, i):
         return i < len(self.linksbuendig) and self.linksbuendig[i]
 
-    def _zeile(self, z: Listenzeile, platz: int, breiten: list[int]) -> Content:
-        werte = self._wertbreiten()
+    def _zeile(self, z: Listenzeile, platz: int, breiten: list[int], werte: list[int]) -> Content:
         rechts = "".join("  " + (w.rjust(werte[i]).ljust(b) if self._links(i) else w.rjust(b))
                          for i, (w, b) in enumerate(zip(z.rechts, breiten)))
         links_platz = max(8, platz - cell_len(rechts))
@@ -231,9 +231,12 @@ class Auswahlliste(SelectionList[str]):
         if self.highlighted is not None and self.highlighted < self.option_count:
             markiert = self.get_option_at_index(self.highlighted).value
         self._breite = self.size.width
-        platz, breiten = self._platz(), self._breiten()
+        # Breiten einmal je Aufbau berechnen, nicht für jede Zeile neu über die ganze Liste
+        werte = self._wertbreiten()
+        platz, breiten = self._platz(), self._breiten(werte)
         self.clear_options()
-        self.add_options([Selection(self._zeile(a, platz, breiten), w, w in self.gewaehlt) for w, a in sichtbar])
+        self.add_options([Selection(self._zeile(a, platz, breiten, werte), w, w in self.gewaehlt)
+                          for w, a in sichtbar])
         self.kopf_zeigen()
         if sichtbar:
             werte = [w for w, _ in sichtbar]
@@ -950,12 +953,15 @@ class SprachtestApp(App):
     @on(Select.Changed, "#sprache")
     def sprache_geaendert(self, event: Select.Changed):
         sprache = str(event.value)
-        if self.listen is None or sprache == self.auswahl["sprache"]:
+        if sprache == self.auswahl["sprache"]:
             return
-        self.auswahl["sprache"] = sprache
-        filter_ = self.query_one("#stimmfilter", Select)
-        if f"{sprache}-*" in self._filterwerte:
-            filter_.value = f"{sprache}-*"  # löst stimmfilter_geaendert aus
+        self.auswahl["sprache"] = sprache  # gilt sofort, auch wenn die Modelllisten noch laden
+        if self.listen is None:
+            self.auswahl["stimmenfilter"] = f"{sprache}-*"  # stimmfilter_fuellen übernimmt ihn nach dem Laden
+        else:
+            filter_ = self.query_one("#stimmfilter", Select)
+            if f"{sprache}-*" in self._filterwerte:
+                filter_.value = f"{sprache}-*"  # löst stimmfilter_geaendert aus
         self.auswahl_speichern()
 
     @on(Checkbox.Changed, "#nur_zdr")

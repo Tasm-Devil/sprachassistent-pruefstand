@@ -101,10 +101,16 @@ def schluessel_speichern(schluessel):
     schluessel = schluessel.strip()
     if not schluessel:
         raise ValueError("leerer Schlüssel")
-    datei = os.open(SCHLUESSELDATEI, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(datei, "w", encoding="utf-8") as f:
-        f.write(schluessel + "\n")
-    SCHLUESSELDATEI.chmod(0o600)  # falls die Datei schon mit anderen Rechten bestand
+    # Erst in eine neue Datei mit 600 schreiben (mkstemp legt sie so an), dann ersetzen: Der Schlüssel liegt nie in
+    # einer Datei mit offeneren Rechten, auch wenn die alte schluessel.txt welche hatte.
+    nummer, name = tempfile.mkstemp(dir=SCHLUESSELDATEI.parent, prefix=".schluessel-")
+    try:
+        with os.fdopen(nummer, "w", encoding="utf-8") as f:
+            f.write(schluessel + "\n")
+        os.replace(name, SCHLUESSELDATEI)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
 
 
 def _bedient(ergebnis):
@@ -114,12 +120,12 @@ def _bedient(ergebnis):
     return treffer.group(1).rstrip(",") if treffer else (ergebnis.get("provider") or "")
 
 
-def anfrage(methode, pfad, mit_schluessel=True, headers=None, **kwargs):
+def anfrage(methode, pfad, mit_schluessel=True, headers=None, timeout=90, **kwargs):
     kopf = dict(headers or {})
     if mit_schluessel and (schluessel := schluessel_laden()):
         kopf["Authorization"] = f"Bearer {schluessel}"
     try:
-        antwort = requests.request(methode, BASIS + pfad, headers=kopf, timeout=90, **kwargs)
+        antwort = requests.request(methode, BASIS + pfad, headers=kopf, timeout=timeout, **kwargs)
     except requests.RequestException as fehler:
         raise Abbruch(f"Keine Verbindung zu Eden AI: {fehler}") from None
     if not antwort.ok:
@@ -520,13 +526,14 @@ def _hochladen(datei):
     def senden(daten):
         with datei.open("rb") as ton:
             return anfrage("POST", "/upload", data=daten, files={"file": (datei.name, ton, "audio/wav")})
+    # Die Aufnahme soll bei Eden AI nicht 30 Tage liegen bleiben. Ohne diese Frist wird nicht hochgeladen.
     try:
-        # Die Aufnahme soll bei Eden AI nicht 30 Tage liegen bleiben.
         antwort = senden({"purpose": "speech", "expires_in_days": "1"})
     except Abbruch as fehler:
-        if "Fehler 422" not in str(fehler):
-            raise
-        antwort = senden({"purpose": "speech"})
+        if "Fehler 422" in str(fehler):
+            raise Abbruch("Eden AI hat das Hochladen mit einem Tag Frist abgelehnt. Ohne Frist bliebe die Aufnahme "
+                          "30 Tage liegen, deshalb wurde sie nicht hochgeladen.") from None
+        raise
     return antwort.json()["file_id"]
 
 
@@ -1026,7 +1033,15 @@ class Durchgang:
     def _kette(self, chat, zeilen, stt_dauer, stt_kosten):
         """Antwort eines Sprachmodells holen (oder den Text unverändert nehmen) und von allen Stimmen vorlesen."""
         a = self.auftrag
-        zeile = zeilen[0]
+
+        def fehler_melden(betroffen, fehler):
+            text = str(fehler) if isinstance(fehler, Abbruch) else f"Unerwartete Antwort: {fehler!r}"
+            for z in betroffen:
+                if z.status != "fertig":
+                    z.status, z.fehler = "fehler", text
+                    self.melden("zeile", z)
+
+        # Schritt 1, gemeinsam für alle Stimmen: die Antwort. Scheitert sie, betrifft das alle Zeilen.
         try:
             if self.abbruch.is_set():
                 raise Abbruch("Abgebrochen.")
@@ -1046,9 +1061,15 @@ class Durchgang:
                 self._kosten_merken(chat_kosten)
                 if not antwort:
                     raise Abbruch("Das Sprachmodell hat keine Antwort geliefert.")
-            for zeile in zeilen:
-                if self.abbruch.is_set():
-                    raise Abbruch("Abgebrochen.")
+        except Exception as fehler:
+            fehler_melden(zeilen, fehler)
+            return
+        # Schritt 2, je Stimme: vorlesen und eintragen. Ein Fehler betrifft nur diese eine Zeile.
+        for i, zeile in enumerate(zeilen):
+            if self.abbruch.is_set():
+                fehler_melden(zeilen[i:], Abbruch("Abgebrochen."))
+                return
+            try:
                 zeit = self.stempel if len(self.zeilen) == 1 else f"{self.stempel}_{zeile.nr:02d}"
                 zeile.antwort, tts_kosten, tts_dauer, ton = antwort, 0.0, 0.0, None
                 if zeile.stimme is not None:
@@ -1061,7 +1082,6 @@ class Durchgang:
                 zeile.ton = ton
                 zeile.dauer = stt_dauer + chat_dauer + tts_dauer
                 zeile.kosten = _summe([stt_kosten, chat_kosten, tts_kosten])
-                zeile.status = "fertig"
                 verlauf_eintragen({
                     **self._basis(), "zeit": zeit, "frage": self.frage, "antwort": antwort,
                     "ton": ton.name if ton else "", "stt": self.stt_modell, "chat": chat.id if chat else "",
@@ -1069,10 +1089,7 @@ class Durchgang:
                     "tts": zeile.stimme.tts if zeile.stimme else "", "stimme": zeile.stimme.name if zeile.stimme else "",
                     "dauer": komma(zeile.dauer, 1), "kosten": _cent_text(zeile.kosten),
                 })
+                zeile.status = "fertig"  # erst nach dem Eintrag, sonst ginge ein Schreibfehler verloren
                 self.melden("zeile", zeile)
-        except Exception as fehler:
-            text = str(fehler) if isinstance(fehler, Abbruch) else f"Unerwartete Antwort: {fehler!r}"
-            for z in zeilen[zeilen.index(zeile):]:
-                if z.status != "fertig":
-                    z.status, z.fehler = "fehler", text
-                    self.melden("zeile", z)
+            except Exception as fehler:
+                fehler_melden([zeile], fehler)

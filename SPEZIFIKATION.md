@@ -154,6 +154,8 @@ Einträge bleiben dabei angekreuzt, auch wenn sie gerade ausgeblendet sind. Übe
   Häkchen gesetzt ist und ein Sprachmodell darunter ist, sonst gelb.
 - Zeitversetzte Erkennung lädt die Aufnahme bei Eden AI hoch. Sie liegt dort einen Tag (`expires_in_days` = 1, der
   kleinste Wert) und lässt sich nicht vorher löschen (`DELETE /v3/upload/…` gibt 405). Das gilt auch bei Modellen mit ZDR.
+  Lehnt Eden AI die Frist ab, wird gar nicht hochgeladen (kein zweiter Versuch ohne Frist, sonst läge die Aufnahme
+  30 Tage dort); die Zeile dieses Modells zeigt dann den Fehler.
 - Ohne Häkchen in einer Spalte lässt sich kein Durchgang starten, der diese Stufe braucht. Der Reiter „Durchgang“ sagt
   dann, was fehlt.
 - Die Listen kommen ohne Schlüssel und ohne Kosten von Eden AI. Das Programm speichert sie in `modelle_cache.json` neben
@@ -228,7 +230,8 @@ Klick auf die übrigen Spalten (oder Enter) spielt den Ton ab.
   mit ⚠. Weiter geht es dann mit dem ersten angekreuzten Modell, das sich nicht verhakt hat.
 - Die Ergebnistabelle erscheint erst, wenn ein Durchgang Zeilen hat (also nicht bei „nur Erkennen“).
 - Fehler (Fehler 451, keine Verbindung, nichts verstanden) betreffen nur die eine Zeile. Sie zeigt dann die Meldung in
-  Rot, die übrigen Zeilen laufen weiter.
+  Rot, die übrigen Zeilen laufen weiter. Scheitert eine Stimme, lesen die anderen Stimmen dieselbe Antwort trotzdem
+  vor. Scheitert die Antwort des Sprachmodells, sind alle Zeilen dieses Modells betroffen.
 
 ### Vergleichsregeln
 
@@ -373,7 +376,7 @@ done
 Als Gesprächspartner mit Mikrofon:
 
 ```
-python3 sprachtest.py --tts gradium --stimme Krakenbart
+python3 sprachtest.py --mikrofon --tts gradium --stimme Krakenbart
 ```
 
 ### Alle deutschen Stimmen

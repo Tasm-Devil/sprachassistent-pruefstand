@@ -2,7 +2,7 @@
 
 Ein Werkzeug fürs Terminal, um Sprachassistenten auszuprobieren und zu vergleichen. Es spielt die ganze Kette durch:
 **Mikrofon → Spracherkennung → Sprachmodell → Sprachausgabe**. Die Modelle kommen über
-[Eden AI](https://www.edenai.co) (EU-Endpunkt), und für jeden Schritt zeigt das Programm Dauer und Kosten an.
+[Eden AI](https://www.edenai.co) (EU-Endpunkt), und zu jedem Ergebnis zeigt das Programm Dauer und Kosten an.
 
 - Modelle und Stimmen aus Listen ankreuzen und mit derselben Frage vergleichen
 - jeden Schritt einzeln zuschalten, z. B. nur einen Text vorlesen lassen
