@@ -1,0 +1,4 @@
+# Python-Pakete für den Sprachtest (getestet mit Python 3.14)
+requests>=2.31
+textual>=4.0
+rich>=13.7

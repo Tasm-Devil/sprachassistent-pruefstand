@@ -1,0 +1,16 @@
+# Geheim: der Eden-AI-Schlüssel
+testkey.txt
+.env
+
+# Eigene Daten: Aufnahmen, Antworten, Verlauf und gespeicherte Auswahl
+ausgabe/
+auswahl.json
+
+# Zwischenspeicher, wird automatisch neu geladen
+modelle_cache.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
