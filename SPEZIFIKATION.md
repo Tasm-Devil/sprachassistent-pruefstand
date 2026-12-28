@@ -16,7 +16,9 @@ Dateien: `sprachtest.py` (Start, Aufrufe ohne Oberfläche), `kern.py` (Eden AI, 
 
 ## Voraussetzung
 
-Die Oberfläche braucht `textual` (Fedora-Paket, einmalig): `sudo dnf install python3-textual`.
+Python-Pakete laut `requirements.txt` (`requests`, `textual`, `rich`), installiert mit `pip install -r requirements.txt`
+oder unter Fedora mit `sudo dnf install python3-requests python3-textual`. Dazu `arecord` und `aplay` (`alsa-utils`)
+und `ffmpeg`.
 Fehlt es, nennt das Programm diesen Befehl und beendet sich. Die Aufrufe ohne Oberfläche (siehe unten) laufen auch ohne.
 
 ## Start
@@ -316,5 +318,115 @@ Kopfzeile neu und ergänzt die alten Zeilen um leere Felder.
 
 ## README
 
-„Benutzen“ beschreibt die Oberfläche, die Installation von `textual` und `--sprache`. Die Tabelle „Getestete Stimmen“
-bleibt.
+Das README ist bewusst kurz und allgemein gehalten: was das Programm macht, Installation, Schlüssel, Start, die drei
+Reiter in je einem Satz, Datenschutz und Lizenz. Alle Einzelheiten (Modelle, Stimmen, Regeln) stehen hier.
+
+## Anhang: Stimmen
+
+Fehler 451 heißt: Dieses Modell gibt es nicht in der EU.
+
+### Getestete Stimmen (23.12.2026)
+
+| `--tts` | `--stimme` | Dauer | Preis pro 1000 Zeichen | Eindruck |
+|---|---|---|---|---|
+| `amazon/neural` | Daniel | 0,8 s | 0,016 $ | sehr gut, wie ein Hörbuch (Standard) |
+| `mistral/voxtral-mini-tts-3` | Heidi | – | 0,014 $ | ganz gut |
+| `gradium` | Malte | 2,6 s | 0,058 $ | freundlich, klar, laut |
+| `microsoft/neural` | de-DE-Klaus:MAI-Voice-2.1 | 1,5 s | 0,016 $ | schauspielerisch, belehrend |
+| `ovhcloud/nvr-tts-de-de` | – | 0,7 s | kostenlos | hakelig |
+
+Für lustige Projekte, alle von `gradium`: Krakenbart, Grummbart und Donnerkiel (Schweizer Dialekt),
+Knorrgund und Sturmhilde (starker Schweizer Dialekt).
+
+#### Schweizer Dialekt ausprobieren
+
+Zuerst die Schlüsseldatei anlegen (siehe oben). Eine einzelne Stimme:
+
+```
+python3 sprachtest.py --vorlesen "Das Steak ist fertig!" --tts gradium --stimme Knorrgund
+```
+
+Alle fünf nacheinander, zusammen etwa 2 ct:
+
+```
+T="Das Steak ist fertig! Hol es vom Feuer, bevor es zu Kohle wird."
+for S in Krakenbart Grummbart Donnerkiel Knorrgund Sturmhilde; do
+  echo "=== $S"
+  python3 sprachtest.py --vorlesen "$T" --tts gradium --stimme "$S"
+done
+```
+
+Als Gesprächspartner mit Mikrofon:
+
+```
+python3 sprachtest.py --tts gradium --stimme Krakenbart
+```
+
+### Alle deutschen Stimmen
+
+Stand 23.12.2026, EU-Endpunkt. Den Namen bei `--stimme` angeben, den Anbieter bei `--tts`.
+
+| `--tts` | männlich | weiblich |
+|---|---|---|
+| `gradium` | Brummgrod, Donnerkiel, Enterhaken, Fafnir, Faustus, Grimmwurm, Grummbart, Grumpold, Henrik, Jörmungand, Klingsor, Krakenbart, Malagis, Malte, Nebelhart, Nidhögg, Poltrum, Sturmbart | Alruna, Aschengrimm, Brummhild, Fafnira, Grobhilde, Imke, Knorrgund, Merle, Morgause, Nebelzahn, Polterhild, Runhilde, Salzbart, Sturmgret, Sturmhilde, Sturmkrähe, Tarasca, Valerie, Veleda |
+| `amazon/neural` | Daniel | Hannah, Sabrina, Vicki |
+| `amazon/standard` | Hans | Marlene, Vicki |
+| `mistral/voxtral-mini-tts-3` | – | Heidi |
+| `ovhcloud/nvr-tts-de-de` | German-DE-Male-1 | – |
+
+Bei Microsoft gibt man am besten die vollständige Kennung an (`de-AT` Österreich, `de-CH` Schweiz):
+
+`microsoft/neural`:
+
+```
+de-AT-Ingrid:DragonLatestNeural
+de-AT-IngridNeural
+de-AT-JonasNeural
+de-CH-JanNeural
+de-CH-Leni:DragonLatestNeural
+de-CH-LeniNeural
+de-DE-AmalaNeural
+de-DE-BerndNeural
+de-DE-ChristophNeural
+de-DE-ConradNeural
+de-DE-ElkeNeural
+de-DE-FlorianMultilingualNeural
+de-DE-GiselaNeural
+de-DE-Grant:MAI-Voice-2.1
+de-DE-Grant:MAI-Voice-2.1-Flash
+de-DE-Harper:MAI-Voice-2.1
+de-DE-Harper:MAI-Voice-2.1-Flash
+de-DE-KasperNeural
+de-DE-KatjaNeural
+de-DE-KillianNeural
+de-DE-KlarissaNeural
+de-DE-Klaus:MAI-Voice-2
+de-DE-Klaus:MAI-Voice-2-Flash
+de-DE-Klaus:MAI-Voice-2.1
+de-DE-Klaus:MAI-Voice-2.1-Flash
+de-DE-KlausNeural
+de-DE-LouisaNeural
+de-DE-MajaNeural
+de-DE-Mia:MAI-Voice-2
+de-DE-Mia:MAI-Voice-2-Flash
+de-DE-Mia:MAI-Voice-2.1
+de-DE-Mia:MAI-Voice-2.1-Flash
+de-DE-RalfNeural
+de-DE-Seraphina:DragonLatestNeural
+de-DE-SeraphinaMultilingualNeural
+de-DE-TanjaNeural
+```
+
+`microsoft/neural-hd`:
+
+```
+de-DE-Florian:DragonHDLatestNeural
+de-DE-Seraphina:DragonHDLatestNeural
+```
+
+Weitere mehrsprachige Stimmen, die auch Deutsch können, und den aktuellen Stand zeigt:
+
+```
+python3 sprachtest.py --stimmen --tts microsoft/neural
+```
+
